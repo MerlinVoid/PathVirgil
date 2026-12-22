@@ -1,18 +1,20 @@
 import { XMLParser } from 'fast-xml-parser';
-import { pointInPolygon, distanceKm } from './domain';
+import { pointInPolygon, distanceKm, safeJsonParse } from './domain';
 const parser=new XMLParser({ignoreAttributes:false,removeNSPrefix:true,parseTagValue:false});
 const array=(v:any)=>v==null?[]:Array.isArray(v)?v:[v];
 export async function cached(db:D1Database,key:string,ttl:number,load:(previous:any)=>Promise<any>){
  const previous=await db.prepare('SELECT * FROM source_cache WHERE id=?').bind(key).first<any>();
- const stored=previous?JSON.parse(previous.body):null;
- if(previous&&(Date.now()-Date.parse(previous.fetched_at)<ttl||Date.now()<Date.parse(stored.upstreamExpiresAt||'')))return {...stored,cachedAt:previous.fetched_at};
+ const stored=previous?safeJsonParse<any>(previous.body):null;
+ if(previous&&!stored)console.warn('corrupt_source_cache',{key});
+ const validPrevious=stored?previous:null;
+ if(validPrevious&&(Date.now()-Date.parse(validPrevious.fetched_at)<ttl||Date.now()<Date.parse(stored.upstreamExpiresAt||'')))return {...stored,cachedAt:validPrevious.fetched_at};
  try{
-  const next=await load(previous),fetchedAt=new Date().toISOString();
-  if(next.unchanged&&previous){const renewed={...stored,...next};delete renewed.unchanged;await db.prepare('UPDATE source_cache SET fetched_at=?,body=? WHERE id=?').bind(fetchedAt,JSON.stringify(renewed),key).run();return {...renewed,fetchedAt};}
+  const next=await load(validPrevious),fetchedAt=new Date().toISOString();
+  if(next.unchanged&&validPrevious){const renewed={...stored,...next};delete renewed.unchanged;await db.prepare('UPDATE source_cache SET fetched_at=?,body=? WHERE id=?').bind(fetchedAt,JSON.stringify(renewed),key).run();return {...renewed,fetchedAt};}
   await db.prepare('INSERT INTO source_cache(id,body,etag,fetched_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body,etag=excluded.etag,fetched_at=excluded.fetched_at').bind(key,JSON.stringify(next),next.etag||null,fetchedAt).run();
   return {...next,fetchedAt};
  }catch{
-  if(previous)return {...JSON.parse(previous.body),stale:true,fetchedAt:previous.fetched_at,sourceError:true};
+  if(validPrevious&&stored)return {...stored,stale:true,fetchedAt:validPrevious.fetched_at,sourceError:true};
   throw new Error('This source is temporarily unavailable');
  }
 }
@@ -53,8 +55,9 @@ export function parseCap(xml:string,lat:number,lon:number,district:string){
   if(polygonMatch||circleMatch||(!geometric&&name.toLowerCase().includes(district.toLowerCase()))){relevant=true;areaName=name;}
  }
  if(!relevant)return null;
- const expiresAt=info.expires?new Date(info.expires).toISOString():new Date(Date.parse(cap.sent)+3*3600000).toISOString();
- if(Date.parse(expiresAt)<=Date.now())return null;
+ const expMs=info.expires?Date.parse(String(info.expires)):Date.parse(String(cap.sent))+3*3600000;
+ if(!Number.isFinite(expMs)||expMs<=Date.now())return null;
+ const expiresAt=new Date(expMs).toISOString();
  const text=String(info.event||'')+' '+String(info.headline||'');
  const category=/cyclone|storm surge/i.test(text)?'cyclone':/flood/i.test(text)?'flood':/lightning|thunder/i.test(text)?'storm':/rain/i.test(text)?'rain':'general';
  return {id:String(cap.identifier),title:String(info.headline||info.event),description:String(info.description||''),instruction:String(info.instruction||''),severity:String(info.severity||'Unknown'),category,source:String(info.senderName||cap.sender||'SACHET'),sourceType:'official',sourceUrl:info.web&&String(info.web).startsWith('https://')?String(info.web):'https://sachet.ndma.gov.in/',issuedAt:String(info.effective||cap.sent),expiresAt,area:areaName,language:String(info.language||'en'),status:'active'};
@@ -65,7 +68,8 @@ export async function officialAlerts(db:D1Database,lat:number,lon:number,distric
   if(res.status===304)return {unchanged:true};if(!res.ok)throw new Error('Alert source unavailable');
   return {items:array(parser.parse(await res.text()).rss?.channel?.item),etag:res.headers.get('etag')};
  });
- const matching=rss.items.filter((v:any)=>new RegExp(district+'|Mamallapuram|Mahabalipuram|Tamil Nadu|Tamilnadu|cancel','i').test(String(v.title)+' '+String(v.description)));
+ const escapedDistrict=district.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const matching=rss.items.filter((v:any)=>new RegExp(escapedDistrict+'|Mamallapuram|Mahabalipuram|Tamil Nadu|Tamilnadu|cancel','i').test(String(v.title)+' '+String(v.description)));
  const candidates=matching.slice(0,20);
  const results=await Promise.allSettled(candidates.map(async(v:any)=>{
   const u=new URL(String(v.link));if(u.hostname!=='sachet.ndma.gov.in'||u.pathname!=='/cap_public_website/FetchXMLFile')return null;
@@ -116,7 +120,7 @@ export function normalizeMetForecast(payload:any,now=Date.now()){
 }
 export async function metWeather(db:D1Database,lat:string,lon:string){
  const result=await cached(db,'met:'+lat+':'+lon,10*60000,async previous=>{
-  const old=previous?JSON.parse(previous.body):null;
+  const old=previous?safeJsonParse<any>(previous.body):null;
   const headers:Record<string,string>={'User-Agent':'HarborTouristSafety/1.0'};
   if(old?.lastModified)headers['If-Modified-Since']=old.lastModified;
   const r=await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat='+lat+'&lon='+lon,{headers,signal:AbortSignal.timeout(12000)});
@@ -124,7 +128,7 @@ export async function metWeather(db:D1Database,lat:string,lon:string){
   if(r.status===304)return {unchanged:true,upstreamExpiresAt};
   if(!r.ok){console.warn('weather_source_status',{source:'MET Norway',status:r.status});throw new Error('Forecast source unavailable');}
   const payload=await r.json() as any;
-  return {raw:payload,source:'MET Norway',sourceUrl:'https://www.met.no/en/free-meteorological-data/Licensing-and-crediting',kind:'weather_model',precipitationPeriod:'next_hour',sourceNote:'Forecast model estimates. Precipitation is the next-hour amount; probability is unavailable.',modelUpdatedAt:payload.properties.meta.updated_at,lastModified:r.headers.get('last-modified'),upstreamExpiresAt};
+  return {raw:payload,source:'MET Norway',sourceUrl:'https://www.met.no/en/free-meteorological-data/Licensing-and-crediting',kind:'weather_model',precipitationPeriod:'next_hour',sourceNote:'Forecast model estimates. Precipitation is the next-hour amount; probability is unavailable.',modelUpdatedAt:payload?.properties?.meta?.updated_at??null,lastModified:r.headers.get('last-modified'),upstreamExpiresAt};
  });
  const {raw,upstreamExpiresAt,...safe}=result;
  return {...safe,data:normalizeMetForecast(raw)};

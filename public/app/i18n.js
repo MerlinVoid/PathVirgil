@@ -1112,4 +1112,22 @@ export function t(key,lang='en'){return SAFETY_LABELS[lang]?.[key]??EXTRA[lang]?
 export function steps(category,lang='en'){const key=category==='rain'?'flood':category;const local=SAFETY_GUIDES[lang]?.[key]||SAFETY_GUIDES[lang]?.general;if(local)return [...local];return (GUIDES[key]||GUIDES.general).map(v=>v[LANG.indexOf(lang)]??v[0]);}
 
 Object.assign(MESSAGES,{other:['Other incident','अन्य घटना','வேறு சம்பவம்','Autre incident']});
+Object.assign(MESSAGES,{
+ freshUpdatedRecent:['Updated recently','हाल ही में अपडेट किया गया','சமீபத்தில் புதுப்பிக்கப்பட்டது','Mis à jour récemment'],
+ freshLastUpdated:['Last updated','अंतिम अपडेट','கடைசி புதுப்பிப்பு','Dernière mise à jour'],
+ freshMinAgo:['{n} min ago','{n} मिनट पहले','{n} நிமி. முன்பு','il y a {n} min'],
+ freshHourAgo:['{n} hr ago','{n} घंटे पहले','{n} மணி முன்பு','il y a {n} h'],
+ freshOfflineSaved:['Offline — showing saved data','ऑफ़लाइन — सहेजी गई जानकारी दिखाई जा रही है','இணையம் இல்லை — சேமித்த தகவல் காட்டப்படுகிறது','Hors ligne — données enregistrées affichées'],
+ freshMayBeOutdated:['May be outdated — last updated','पुरानी हो सकती है — अंतिम अपडेट','பழையதாக இருக்கலாம் — கடைசி புதுப்பிப்பு','Peut être obsolète — mis à jour'],
+ freshUnknown:['Saved locally · last update unknown','स्थानीय रूप से सहेजा गया · अंतिम अपडेट अज्ञात','உள்ளூரில் சேமிக்கப்பட்டது · கடைசி புதுப்பிப்பு தெரியவில்லை','Enregistré localement · dernière mise à jour inconnue'],
+ freshNotChecked:['Not checked yet','अभी जाँचा नहीं गया','இன்னும் சரிபார்க்கப்படவில்லை','Pas encore vérifié'],
+ freshReportsFromPrevArea:['Showing saved reports for a previously checked area','पहले जाँचे गए क्षेत्र की सहेजी गई रिपोर्ट दिखाई जा रही हैं','முன்பு சரிபார்த்த பகுதிக்கான சேமித்த அறிக்கைகள் காட்டப்படுகின்றன','Rapports enregistrés pour une zone vérifiée précédemment'],
+ freshShelterNoticesLabel:['Reviewer shelter notices','समीक्षक आश्रय सूचनाएँ','மதிப்பாய்வாளர் முகாம் அறிவிப்புகள்','Avis d’abris des modérateurs'],
+ freshShelterVerify:['Verify availability before travelling; older notices may not reflect current status.','यात्रा से पहले उपलब्धता की पुष्टि करें; पुरानी सूचनाएँ वर्तमान स्थिति नहीं दर्शा सकतीं।','பயணிக்கும் முன் இருப்பை உறுதிசெய்யுங்கள்; பழைய அறிவிப்புகள் தற்போதைய நிலையைக் காட்டாமல் இருக்கலாம்.','Vérifiez la disponibilité avant de partir ; d’anciens avis peuvent ne plus être actuels.'],
+ freshSimulationLabel:['Simulation data — not live reports or notices','सिमुलेशन डेटा — वास्तविक रिपोर्ट या सूचनाएँ नहीं','பயிற்சித் தரவு — நேரடி அறிக்கைகள் அல்லது அறிவிப்புகள் அல்ல','Données de simulation — ni rapports ni avis réels'],
+ draftRestored:['Saved report draft restored. Re-select your incident location and re-attach any photo before sending.','सहेजा गया रिपोर्ट ड्राफ़्ट बहाल किया गया। भेजने से पहले अपना स्थान फिर से चुनें और कोई भी फ़ोटो दोबारा जोड़ें।','சேமித்த அறிக்கை வரைவு மீட்டமைக்கப்பட்டது. அனுப்பும் முன் இடத்தை மீண்டும் தேர்ந்தெடுத்து புகைப்படத்தை மீண்டும் இணைக்கவும்.','Brouillon de rapport restauré. Sélectionnez à nouveau le lieu et joignez toute photo avant l’envoi.'],
+ discardDraft:['Discard draft','ड्राफ़्ट हटाएँ','வரைவை நீக்கு','Supprimer le brouillon'],
+ draftDiscarded:['Draft discarded.','ड्राफ़्ट हटा दिया गया।','வரைவு நீக்கப்பட்டது.','Brouillon supprimé.'],
+ draftSaveFailed:['Could not save draft locally; keeping it in memory while this page stays open.','ड्राफ़्ट स्थानीय रूप से सहेजा नहीं जा सका; यह पृष्ठ खुला रहने तक मेमोरी में रखा जाएगा।','வரைவை உள்ளூரில் சேமிக்க முடியவில்லை; இந்தப் பக்கம் திறந்திருக்கும் வரை நினைவகத்தில் இருக்கும்.','Impossible d’enregistrer le brouillon localement ; conservé en mémoire tant que la page reste ouverte.']
+});
 export const PARTIAL_LOCALE_NOTE='Emergency instructions and key warning labels are translated. Some other interface text remains in English. Translations are drafts awaiting native-speaker review.';

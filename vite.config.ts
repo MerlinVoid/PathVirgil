@@ -1,14 +1,63 @@
+import { readFileSync } from "node:fs";
 import vinext from "vinext";
 import { defineConfig } from "vite";
-import hostingConfig from "./.hosting/hosting.json";
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { harborPackage } from "./build/harbor-package-plugin";
 import { connectorPreview } from "./build/connector-preview-plugin.mjs";
 
+type HostingConfig = {
+  d1?: string | null;
+  r2?: string | null;
+};
+
+const DEFAULT_HOSTING_CONFIG: HostingConfig = {
+  d1: "DB",
+  r2: "BUCKET",
+};
+
+function readHostingConfig(): HostingConfig {
+  const configUrl = new URL("./.hosting/hosting.json", import.meta.url);
+  let raw: string;
+  try {
+    raw = readFileSync(configUrl, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return DEFAULT_HOSTING_CONFIG;
+    }
+    throw error;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Invalid JSON in .hosting/hosting.json: ${message}`, {
+      cause: error,
+    });
+  }
+
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Invalid .hosting/hosting.json: expected a JSON object.");
+  }
+
+  const candidate = parsed as Record<string, unknown>;
+  for (const key of ["d1", "r2"] as const) {
+    const value = candidate[key];
+    if (value !== undefined && value !== null && typeof value !== "string") {
+      throw new Error(
+        `Invalid .hosting/hosting.json: "${key}" must be a string, null, or omitted.`
+      );
+    }
+  }
+
+  return candidate as HostingConfig;
+}
+
 const HARBOR_LOCAL_PLACEHOLDER_DATABASE_ID =
   "00000000-0000-4000-8000-000000000000";
 
-const { d1, r2 } = hostingConfig;
+const { d1, r2 } = readHostingConfig();
 
 // Optional polling for sandboxed development environments.
 const isPollingSandbox = process.env.HARBOR_USE_POLLING === "1";

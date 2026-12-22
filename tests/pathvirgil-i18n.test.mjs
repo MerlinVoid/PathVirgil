@@ -26,12 +26,45 @@ test('All high-impact warning, status and safety labels are localized in the 11 
  }
  assert.ok(SAFETY_KEYS.includes('noWarningsNote'));
 });
-test('Visible PathVirgil branding used for website and Android install prompt',async()=>{
- for(const name of ['public/app/index.html','public/index.html','public/app/manifest.webmanifest','android/AndroidManifest.xml','public/app/views.js']){
+test('Visible PathVirgil branding and PWA install metadata are configured correctly',async()=>{
+ for(const name of ['public/app/index.html','public/index.html','public/app/manifest.webmanifest','public/app/views.js']){
   const body=await readFile(new URL('../'+name,import.meta.url),'utf8');
   assert.match(body,/PathVirgil/,name);
  }
- const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
- assert.match(html,/<title>PathVirgil/);
- assert.doesNotMatch(html,/>Harbor</);
+ for(const name of ['public/index.html','public/app/index.html']){
+  const html=await readFile(new URL('../'+name,import.meta.url),'utf8');
+  assert.match(html,/<title>PathVirgil/,name);
+  assert.doesNotMatch(html,/>Harbor</,name);
+  assert.match(html,/rel="manifest"\s+href="\.\/manifest\.webmanifest"/,name);
+  assert.match(html,/name="mobile-web-app-capable"\s+content="yes"/,name);
+  assert.equal((html.match(/name="mobile-web-app-capable"/g)||[]).length,1,`${name} duplicate mobile-web-app-capable`);
+  assert.match(html,/name="apple-mobile-web-app-capable"\s+content="yes"/,name);
+  assert.equal((html.match(/name="apple-mobile-web-app-capable"/g)||[]).length,1,`${name} duplicate apple-mobile-web-app-capable`);
+  assert.match(html,/name="apple-mobile-web-app-status-bar-style"\s+content="default"/,name);
+  assert.equal((html.match(/name="apple-mobile-web-app-status-bar-style"/g)||[]).length,1,`${name} duplicate status bar style`);
+  assert.match(html,/name="apple-mobile-web-app-title"\s+content="PathVirgil"/,name);
+  assert.match(html,/rel="apple-touch-icon"\s+href="\.\/icon-192\.png"/,name);
+ }
+ const manifest=JSON.parse(await readFile(new URL('../public/app/manifest.webmanifest',import.meta.url),'utf8'));
+ assert.match(manifest.name,/PathVirgil/);
+ assert.equal(manifest.short_name,'PathVirgil');
+ assert.doesNotMatch(manifest.name,/Harbor/i);
+ assert.doesNotMatch(manifest.short_name,/Harbor/i);
+ assert.equal(manifest.start_url,'/app/index.html');
+ assert.equal(manifest.scope,'/app/');
+ assert.equal(manifest.display,'standalone');
+ assert.ok(Array.isArray(manifest.icons)&&manifest.icons.length>=4,'manifest should split any and maskable icons');
+ for(const [size,dim] of [['192x192',192],['512x512',512]]){
+  for(const purpose of ['any','maskable']){
+   const icon=manifest.icons.find(entry=>entry.sizes===size&&entry.type==='image/png'&&entry.purpose===purpose);
+   assert.ok(icon,`missing ${size} ${purpose} PNG icon in manifest`);
+   const bytes=await readFile(new URL('../public/app/'+icon.src,import.meta.url));
+   assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a',`${icon.src} invalid PNG signature`);
+   assert.equal(bytes.readUInt32BE(16),dim,`${icon.src} width mismatch`);
+   assert.equal(bytes.readUInt32BE(20),dim,`${icon.src} height mismatch`);
+  }
+ }
+ assert.ok(manifest.icons.every(entry=>!String(entry.purpose||'').includes(' ')),'manifest icon purpose should not combine values');
+ const views=await readFile(new URL('../public/app/views.js',import.meta.url),'utf8');
+ assert.doesNotMatch(views,/>Harbor</);
 });
