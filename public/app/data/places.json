@@ -20,7 +20,8 @@
     "source": "OpenStreetMap",
     "sourceUrl": "https://www.openstreetmap.org/node/2334799039",
     "fetchedAt": "2026-10-10T01:17:25Z",
-    "address": "No. 15, Thirukulam Street, near Shore Temple, Mamallapuram, Tamil Nadu 603104 (check before visiting)"
+    "address": "No. 15, Thirukulam Street, near Shore Temple, Mamallapuram, Tamil Nadu 603104 (check before visiting)",
+    "addressSource": "https://www.practo.com/kanchipuram/clinic/serene-life-hospital-porur"
   },
   {
     "id": "osm-2375997491",
